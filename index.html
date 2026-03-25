@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#080f14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CastLog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #080f14;
+  --surf:     #0e1a24;
+  --surf2:    #152130;
+  --bord:     rgba(255,255,255,0.07);
+  --bord2:    rgba(255,255,255,0.13);
+  --accent:   #00c9a7;
+  --accent2:  #0099ff;
+  --gold:     #e8b84b;
+  --text:     #e8e2d9;
+  --muted:    rgba(232,226,217,0.45);
+  --muted2:   rgba(232,226,217,0.22);
+  --r:        16px;
+  --r2:       10px;
+  --shad:     0 20px 60px rgba(0,0,0,0.65);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100dvh;overflow:hidden;font-family:'Outfit',sans-serif;background:var(--bg);color:var(--text)}
+
+/* ── LAYOUT ── */
+.app{display:flex;flex-direction:column;height:100dvh;position:relative}
+
+/* ── HEADER ── */
+.hdr{
+  position:absolute;top:0;left:0;right:0;z-index:50;
+  padding:env(safe-area-inset-top,0) 0 0;
+  pointer-events:none;
+}
+.hdr-inner{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 18px;
+  background:linear-gradient(to bottom,rgba(8,15,20,0.9) 0%,transparent 100%);
+  pointer-events:all;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{
+  width:38px;height:38px;border-radius:11px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:19px;
+  box-shadow:0 4px 16px rgba(0,201,167,0.35),inset 0 1px 0 rgba(255,255,255,0.2);
+}
+.brand-name{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:700;letter-spacing:.5px}
+.brand-name em{color:var(--accent);font-style:normal}
+.hdr-stat{
+  display:flex;align-items:center;gap:6px;
+  background:rgba(14,26,36,0.75);border:1px solid var(--bord2);
+  border-radius:30px;padding:6px 12px 6px 8px;backdrop-filter:blur(12px);
+}
+.stat-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.stat-txt{font-size:12px;font-weight:500;color:var(--muted)}
+.stat-txt strong{color:var(--text);font-weight:600}
+
+/* ── MAP CANVAS ── */
+#map-wrap{position:absolute;inset:0;z-index:1;overflow:hidden;cursor:grab}
+#map-wrap:active{cursor:grabbing}
+#map-canvas{position:absolute;top:0;left:0}
+
+/* ── MAP CONTROLS ── */
+.map-ctrls{
+  position:absolute;bottom:calc(90px + env(safe-area-inset-bottom,0px));right:14px;
+  z-index:40;display:flex;flex-direction:column;gap:8px;
+}
+.ctrl-group{
+  background:rgba(14,26,36,0.88);border:1px solid var(--bord2);
+  border-radius:var(--r2);overflow:hidden;backdrop-filter:blur(16px);box-shadow:var(--shad);
+}
+.ctrl-btn{
+  display:flex;align-items:center;justify-content:center;
+  width:42px;height:42px;background:none;border:none;
+  border-bottom:1px solid var(--bord);cursor:pointer;
+  color:var(--muted);font-size:18px;transition:background .15s,color .15s;
+}
+.ctrl-btn:last-child{border-bottom:none}
+.ctrl-btn:active,.ctrl-btn.active{background:rgba(0,201,167,.12);color:var(--accent)}
+.layer-grp{overflow:hidden}
+.layer-btn{
+  display:flex;align-items:center;gap:7px;
+  width:100%;padding:9px 13px;background:none;border:none;
+  border-bottom:1px solid var(--bord);cursor:pointer;
+  color:var(--muted);font-family:'Outfit',sans-serif;font-size:11px;
+  font-weight:500;letter-spacing:.5px;text-transform:uppercase;transition:background .15s,color .15s;
+}
+.layer-btn:last-child{border-bottom:none}
+.layer-btn.active{color:var(--accent);background:rgba(0,201,167,.1)}
+.layer-btn .li{font-size:14px}
+
+/* ── FAB ── */
+.fab{
+  position:absolute;
+  bottom:calc(82px + env(safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%);
+  z-index:40;display:flex;align-items:center;gap:10px;
+  padding:14px 28px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:50px;cursor:pointer;
+  box-shadow:0 8px 28px rgba(0,201,167,.4),0 2px 8px rgba(0,0,0,.4);
+  transition:transform .2s,box-shadow .2s;
+  font-family:'Outfit',sans-serif;
+}
+.fab:active{transform:translateX(-50%) scale(.95);box-shadow:0 4px 16px rgba(0,201,167,.3)}
+.fab-lbl{font-size:13px;font-weight:600;color:#fff;letter-spacing:.3px}
+
+/* ── POPUP ── */
+.map-popup{
+  position:absolute;z-index:60;
+  background:var(--surf);border:1px solid var(--bord2);
+  border-radius:var(--r);overflow:hidden;min-width:230px;max-width:270px;
+  box-shadow:var(--shad);
+  transform:translateX(-50%) translateY(-100%);
+  margin-top:-14px;
+  animation:popIn .22s cubic-bezier(.32,.72,0,1);
+}
+@keyframes popIn{from{opacity:0;transform:translateX(-50%) translateY(-90%) scale(.92)}to{opacity:1;transform:translateX(-50%) translateY(-100%) scale(1)}}
+.popup-tail{
+  position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);
+  width:0;height:0;
+  border-left:8px solid transparent;border-right:8px solid transparent;
+  border-top:9px solid var(--surf);
+}
+.popup-img{width:100%;height:130px;object-fit:cover;display:block}
+.popup-noimg{width:100%;height:70px;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:34px}
+.popup-body{padding:13px 15px}
+.popup-close{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:rgba(8,15,20,.7);border:1px solid var(--bord2);color:var(--text);font-size:12px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.popup-species{font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:700;margin-bottom:2px}
+.popup-when{font-size:11px;color:var(--muted);margin-bottom:8px}
+.popup-chips{display:flex;flex-wrap:wrap;gap:4px}
+.p-chip{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:500;background:rgba(0,201,167,.1);border:1px solid rgba(0,201,167,.2);color:var(--accent)}
+.popup-note{font-size:11px;color:var(--muted);margin-top:7px;border-top:1px solid var(--bord);padding-top:7px;line-height:1.5}
+
+/* ── NAV ── */
+.nav{
+  position:absolute;bottom:0;left:0;right:0;z-index:50;
+  display:flex;background:rgba(8,15,20,.92);border-top:1px solid var(--bord2);
+  backdrop-filter:blur(24px);padding:6px 0 env(safe-area-inset-bottom,8px);
+}
+.nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:7px 0;background:none;border:none;cursor:pointer;
+  color:var(--muted2);font-family:'Outfit',sans-serif;
+  font-size:10px;font-weight:500;letter-spacing:.5px;text-transform:uppercase;transition:color .2s;
+}
+.nav-btn.active{color:var(--accent)}
+.nav-ic{font-size:20px;transition:transform .2s}
+.nav-btn.active .nav-ic{transform:scale(1.1)}
+
+/* ── LOG PANEL ── */
+.log-panel{
+  position:absolute;inset:0;z-index:45;
+  display:none;flex-direction:column;background:var(--bg);
+}
+.log-panel.open{display:flex}
+.log-hdr{
+  padding:calc(env(safe-area-inset-top,0px) + 58px) 20px 16px;
+  border-bottom:1px solid var(--bord);
+}
+.log-title{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:700;margin-bottom:3px}
+.log-sub{font-size:12px;color:var(--muted)}
+.log-scroll{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+
+/* ── FISH CARD ── */
+.fish-card{
+  display:flex;background:var(--surf);border:1px solid var(--bord);
+  border-radius:var(--r);overflow:hidden;cursor:pointer;
+  transition:border-color .2s,transform .15s;position:relative;
+}
+.fish-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--accent),var(--accent2));opacity:0;transition:opacity .2s}
+.fish-card:active{transform:scale(.985);border-color:var(--bord2)}
+.fish-card:active::before{opacity:1}
+.card-thumb{width:84px;min-height:84px;flex-shrink:0;background:var(--surf2);display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden}
+.card-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.card-body{flex:1;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.card-name{font-family:'Cormorant Garamond',serif;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-date{font-size:11px;color:var(--muted)}
+.card-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.chip{padding:2px 8px;border-radius:20px;font-size:10px;font-weight:500;background:rgba(0,201,167,.1);border:1px solid rgba(0,201,167,.18);color:var(--accent)}
+.chip.g{background:rgba(232,184,75,.1);border-color:rgba(232,184,75,.2);color:var(--gold)}
+
+/* ── EMPTY ── */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px;text-align:center}
+.empty-ic{font-size:54px;opacity:.25}
+.empty-t{font-family:'Cormorant Garamond',serif;font-size:22px;color:var(--muted)}
+.empty-s{font-size:13px;color:var(--muted2);line-height:1.6}
+
+/* ── SHEET ── */
+.overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);
+  backdrop-filter:blur(5px);display:flex;align-items:flex-end;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.overlay.open{opacity:1;pointer-events:all}
+.sheet{
+  width:100%;background:var(--surf);border-radius:22px 22px 0 0;
+  border-top:1px solid var(--bord2);max-height:93dvh;overflow-y:auto;
+  transform:translateY(100%);transition:transform .38s cubic-bezier(.32,.72,0,1);
+  padding-bottom:env(safe-area-inset-bottom,16px);
+}
+.overlay.open .sheet{transform:translateY(0)}
+.sheet-handle{width:38px;height:4px;background:var(--bord2);border-radius:2px;margin:12px auto 0}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px 14px;border-bottom:1px solid var(--bord)}
+.sheet-title{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:700}
+.sheet-x{width:30px;height:30px;border-radius:50%;background:var(--surf2);border:1px solid var(--bord);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:background .15s}
+.sheet-x:hover{background:var(--bord2);color:var(--text)}
+.sheet-body{padding:20px;display:flex;flex-direction:column;gap:16px}
+.lbl{display:block;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.inp,.sel,.txa{
+  width:100%;background:var(--bg);border:1px solid var(--bord2);
+  border-radius:var(--r2);padding:13px 14px;color:var(--text);
+  font-family:'Outfit',sans-serif;font-size:14px;outline:none;
+  transition:border-color .2s,box-shadow .2s;-webkit-appearance:none;
+}
+.inp::placeholder,.txa::placeholder{color:var(--muted2)}
+.inp:focus,.sel:focus,.txa:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,201,167,.1)}
+.sel option{background:var(--surf)}
+.txa{resize:none;height:70px;line-height:1.5}
+.f-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.photo-area{
+  border:1.5px dashed rgba(0,201,167,.25);border-radius:var(--r2);
+  overflow:hidden;position:relative;cursor:pointer;transition:border-color .2s;background:var(--bg);
+}
+.photo-area:hover{border-color:var(--accent)}
+.photo-area input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.photo-ph{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 20px;pointer-events:none}
+.photo-ph-ic{font-size:28px;opacity:.35}
+.photo-ph-t{font-size:12px;color:var(--muted)}
+.photo-ph-h{font-size:10px;color:var(--muted2)}
+#photo-prev{width:100%;max-height:190px;object-fit:cover;display:none}
+.photo-rm{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(8,15,20,.8);border:1px solid var(--bord2);color:var(--text);font-size:13px;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.loc-btn{
+  display:flex;align-items:center;gap:10px;width:100%;
+  padding:13px 14px;background:var(--bg);border:1px solid var(--bord2);
+  border-radius:var(--r2);cursor:pointer;color:var(--muted);
+  font-family:'Outfit',sans-serif;font-size:13px;transition:border-color .2s,color .2s;text-align:left;
+}
+.loc-btn.ok{border-color:var(--accent);color:var(--accent)}
+.sub-btn{
+  width:100%;padding:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:var(--r2);color:#fff;font-family:'Outfit',sans-serif;
+  font-size:14px;font-weight:600;letter-spacing:.3px;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,201,167,.3);transition:opacity .2s,transform .15s;
+}
+.sub-btn:active{transform:scale(.98);opacity:.9}
+.toast{
+  position:fixed;top:calc(env(safe-area-inset-top,0px) + 68px);left:50%;
+  transform:translateX(-50%) translateY(-8px);
+  background:var(--surf2);border:1px solid var(--bord2);color:var(--text);
+  padding:10px 18px;border-radius:30px;font-size:13px;font-weight:500;
+  z-index:200;opacity:0;pointer-events:none;
+  transition:all .28s cubic-bezier(.32,.72,0,1);white-space:nowrap;
+  box-shadow:var(--shad);backdrop-filter:blur(16px);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:var(--bord2);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-inner">
+      <div class="brand">
+        <div class="brand-mark">🎣</div>
+        <div class="brand-name">Cast<em>Log</em></div>
+      </div>
+      <div class="hdr-stat">
+        <div class="stat-dot"></div>
+        <div class="stat-txt"><strong id="cnt">0</strong> catches</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div id="map-wrap">
+    <canvas id="map-canvas"></canvas>
+  </div>
+
+  <!-- MAP CONTROLS -->
+  <div class="map-ctrls" id="map-ctrls">
+    <div class="ctrl-group layer-grp">
+      <button class="layer-btn active" id="btn-sat" onclick="setLayer('sat')">
+        <span class="li">🛰</span> Satellite
+      </button>
+      <button class="layer-btn" id="btn-map" onclick="setLayer('map')">
+        <span class="li">🗺</span> Street
+      </button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" onclick="zm(1.3)">＋</button>
+      <button class="ctrl-btn" onclick="zm(1/1.3)">－</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" onclick="goMe()" title="My location">◎</button>
+    </div>
+  </div>
+
+  <!-- FAB -->
+  <button class="fab" onclick="openSheet()">
+    <span style="font-size:18px;color:#fff">＋</span>
+    <span class="fab-lbl">Log a Catch</span>
+  </button>
+
+  <!-- LOG PANEL -->
+  <div class="log-panel" id="log-panel">
+    <div class="log-hdr">
+      <div class="log-title">My Catches</div>
+      <div class="log-sub" id="log-sub">—</div>
+    </div>
+    <div class="log-scroll" id="log-list"></div>
+  </div>
+
+  <!-- NAV -->
+  <div class="nav">
+    <button class="nav-btn active" id="nv-map" onclick="switchView('map')">
+      <span class="nav-ic">🗺</span>Map
+    </button>
+    <button class="nav-btn" id="nv-log" onclick="switchView('log')">
+      <span class="nav-ic">📋</span>Catches
+    </button>
+  </div>
+</div>
+
+<!-- MAP POPUP -->
+<div class="map-popup" id="popup" style="display:none">
+  <button class="popup-close" onclick="closePopup()">✕</button>
+  <div id="popup-inner"></div>
+  <div class="popup-tail"></div>
+</div>
+
+<!-- ADD SHEET -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">New Catch</div>
+      <button class="sheet-x" onclick="closeSheet()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div>
+        <label class="lbl">Photo</label>
+        <div class="photo-area" id="photo-area">
+          <img id="photo-prev" alt="">
+          <div class="photo-ph" id="photo-ph">
+            <div class="photo-ph-ic">📷</div>
+            <div class="photo-ph-t">Add a photo</div>
+            <div class="photo-ph-h">Camera or gallery</div>
+          </div>
+          <button class="photo-rm" id="photo-rm" onclick="rmPhoto(event)">✕</button>
+          <input type="file" accept="image/*" capture="environment" id="photo-inp" onchange="onPhoto(event)">
+        </div>
+      </div>
+      <div>
+        <label class="lbl">Fish Species *</label>
+        <input class="inp" type="text" id="f-sp" placeholder="e.g. Bass, Trout, Pike…">
+      </div>
+      <div class="f-row">
+        <div><label class="lbl">Weight (kg)</label><input class="inp" type="number" id="f-wt" placeholder="0.0" step="0.1" min="0"></div>
+        <div><label class="lbl">Length (cm)</label><input class="inp" type="number" id="f-ln" placeholder="0" min="0"></div>
+      </div>
+      <div>
+        <label class="lbl">Bait / Lure</label>
+        <input class="inp" type="text" id="f-bt" placeholder="e.g. Worm, Spinner, Fly…">
+      </div>
+      <div class="f-row">
+        <div>
+          <label class="lbl">Weather</label>
+          <select class="sel" id="f-we">
+            <option value="">Select…</option>
+            <option>☀️ Sunny</option><option>⛅ Cloudy</option>
+            <option>🌧 Rainy</option><option>💨 Windy</option>
+            <option>🌫 Foggy</option><option>❄️ Snowy</option>
+          </select>
+        </div>
+        <div>
+          <label class="lbl">Water</label>
+          <select class="sel" id="f-wa">
+            <option value="">Select…</option>
+            <option>💎 Clear</option><option>🟤 Murky</option>
+            <option>🌊 Choppy</option><option>🧊 Cold</option><option>🌡 Warm</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="lbl">Notes</label>
+        <textarea class="txa" id="f-nt" placeholder="Depth, technique, anything worth remembering…"></textarea>
+      </div>
+      <div>
+        <label class="lbl">Location *</label>
+        <button class="loc-btn" id="loc-btn" onclick="getLoc()">
+          <span>📍</span>
+          <span id="loc-txt">Tap to capture GPS location</span>
+        </button>
+      </div>
+      <button class="sub-btn" onclick="saveCatch()">Save Catch</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  CANVAS MAP ENGINE
+// ══════════════════════════════════════════
+const wrap = document.getElementById('map-wrap');
+const cvs  = document.getElementById('map-canvas');
+const ctx  = cvs.getContext('2d');
+
+// Map state
+let viewLat = 39.0, viewLng = 35.0, zoom = 4;
+let layerType = 'sat'; // 'sat' | 'map'
+let tileCache = {};
+let pendingTiles = {};
+let dragging = false, lastX, lastY;
+let animFrame;
+
+// Tile config
+const TILE_SIZE = 256;
+const SAT_URL  = (z,x,y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+const MAP_URL  = (z,x,y) => `https://a.tile.openstreetmap.org/${z}/${x}/${y}.png`;
+
+function tileUrl(z,x,y){ return layerType==='sat' ? SAT_URL(z,x,y) : MAP_URL(z,x,y); }
+
+// Projection helpers
+function latLngToWorld(lat,lng){
+  const x = (lng+180)/360;
+  const sinLat = Math.sin(lat*Math.PI/180);
+  const y = (1 - Math.log((1+sinLat)/(1-sinLat))/(2*Math.PI))/2;
+  return {x,y};
+}
+function worldToLatLng(x,y){
+  const lng = x*360-180;
+  const n = Math.PI - 2*Math.PI*y;
+  const lat = (180/Math.PI)*Math.atan(.5*(Math.exp(n)-Math.exp(-n)));
+  return {lat,lng};
+}
+
+function worldToPixel(wx,wy){
+  const scale = Math.pow(2,zoom)*TILE_SIZE;
+  const cw = latLngToWorld(viewLat,viewLng);
+  const cx = wrap.clientWidth/2, cy = wrap.clientHeight/2;
+  return {
+    px: cx + (wx - cw.x)*scale,
+    py: cy + (wy - cw.y)*scale
+  };
+}
+function latLngToPixel(lat,lng){
+  const w = latLngToWorld(lat,lng);
+  return worldToPixel(w.x,w.y);
+}
+function pixelToLatLng(px,py){
+  const scale = Math.pow(2,zoom)*TILE_SIZE;
+  const cw = latLngToWorld(viewLat,viewLng);
+  const cx = wrap.clientWidth/2, cy = wrap.clientHeight/2;
+  const wx = cw.x + (px-cx)/scale;
+  const wy = cw.y + (py-cy)/scale;
+  return worldToLatLng(wx,wy);
+}
+
+// Resize canvas
+function resize(){
+  cvs.width  = wrap.clientWidth;
+  cvs.height = wrap.clientHeight;
+  render();
+}
+
+window.addEventListener('resize', resize);
+
+// Fetch & cache tile
+function getTile(z,x,y){
+  const n = Math.pow(2,z);
+  x = ((x%n)+n)%n;
+  const key = `${layerType}-${z}-${x}-${y}`;
+  if(tileCache[key]) return tileCache[key];
+  if(pendingTiles[key]) return null;
+  pendingTiles[key] = true;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = ()=>{
+    tileCache[key] = img;
+    delete pendingTiles[key];
+    schedRender();
+  };
+  img.onerror = ()=>{ delete pendingTiles[key]; };
+  img.src = tileUrl(z,x,y);
+  return null;
+}
+
+function schedRender(){
+  if(animFrame) cancelAnimationFrame(animFrame);
+  animFrame = requestAnimationFrame(render);
+}
+
+// Draw
+function render(){
+  const W = cvs.width, H = cvs.height;
+  ctx.fillStyle = '#1a2a3a';
+  ctx.fillRect(0,0,W,H);
+
+  const scale = Math.pow(2,zoom)*TILE_SIZE;
+  const cw = latLngToWorld(viewLat,viewLng);
+
+  const tileZ  = Math.round(zoom);
+  const numTiles = Math.pow(2,tileZ);
+  const tileScale = Math.pow(2,zoom-tileZ)*TILE_SIZE;
+
+  const cx = W/2, cy = H/2;
+
+  // tiles visible
+  const x0 = Math.floor((cw.x - cx/scale)*numTiles)-1;
+  const x1 = Math.ceil( (cw.x + cx/scale)*numTiles)+1;
+  const y0 = Math.floor((cw.y - cy/scale)*numTiles)-1;
+  const y1 = Math.ceil( (cw.y + cy/scale)*numTiles)+1;
+
+  for(let tx=x0;tx<=x1;tx++){
+    for(let ty=y0;ty<=y1;ty++){
+      if(ty<0||ty>=numTiles) continue;
+      const wx = tx/numTiles, wy = ty/numTiles;
+      const px = cx + (wx-cw.x)*scale;
+      const py = cy + (wy-cw.y)*scale;
+      const img = getTile(tileZ,tx,ty);
+      if(img){
+        ctx.drawImage(img, px, py, tileScale, tileScale);
+      } else {
+        ctx.fillStyle='#1e3045';
+        ctx.fillRect(px,py,tileScale-1,tileScale-1);
+      }
+    }
+  }
+
+  // Draw markers
+  catches.forEach((c,i)=>{
+    if(!c.lat||!c.lng) return;
+    const {px,py} = latLngToPixel(c.lat,c.lng);
+    drawPin(px,py, c===selectedCatch);
+  });
+}
+
+function drawPin(x,y,selected=false){
+  const r=14, tip=r*1.6;
+  ctx.save();
+  ctx.translate(x,y-tip);
+
+  // shadow
+  ctx.shadowColor='rgba(0,0,0,0.5)';
+  ctx.shadowBlur=10;
+  ctx.shadowOffsetY=3;
+
+  // teardrop
+  const grad = ctx.createLinearGradient(-r,-r,r,r);
+  if(selected){
+    grad.addColorStop(0,'#ffdd55');
+    grad.addColorStop(1,'#ff9900');
+  } else {
+    grad.addColorStop(0,'#00c9a7');
+    grad.addColorStop(1,'#0099ff');
+  }
+  ctx.beginPath();
+  ctx.arc(0,0,r,Math.PI*0.25,Math.PI*1.75);
+  ctx.lineTo(0,tip);
+  ctx.closePath();
+  ctx.fillStyle=grad;
+  ctx.fill();
+
+  ctx.shadowColor='transparent';
+
+  // border
+  ctx.strokeStyle=selected?'rgba(255,255,255,0.9)':'rgba(255,255,255,0.5)';
+  ctx.lineWidth=selected?2.5:1.8;
+  ctx.stroke();
+
+  // emoji
+  ctx.font=`${r}px serif`;
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  ctx.fillStyle='#fff';
+  ctx.fillText('🐟',0,1);
+
+  ctx.restore();
+}
+
+// ── Zoom ──
+function zm(factor){
+  zoom = Math.max(2,Math.min(18,zoom*factor));
+  schedRender();
+}
+
+function setLayer(t){
+  layerType=t;
+  tileCache={};
+  document.getElementById('btn-sat').classList.toggle('active',t==='sat');
+  document.getElementById('btn-map').classList.toggle('active',t==='map');
+  schedRender();
+}
+
+// ── Pan ──
+wrap.addEventListener('mousedown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY});
+wrap.addEventListener('mousemove',e=>{
+  if(!dragging)return;
+  pan(e.clientX-lastX, e.clientY-lastY);
+  lastX=e.clientX;lastY=e.clientY;
+});
+wrap.addEventListener('mouseup',  e=>{ if(Math.abs(e.clientX-lastX)<4&&Math.abs(e.clientY-lastY)<4) tapAt(e.clientX,e.clientY); dragging=false; });
+wrap.addEventListener('mouseleave',()=>dragging=false);
+
+let t0x,t0y,pinch0;
+wrap.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){dragging=true;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;t0x=lastX;t0y=lastY}
+  if(e.touches.length===2){dragging=false;pinch0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}
+},{passive:true});
+
+wrap.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&dragging){
+    pan(e.touches[0].clientX-lastX,e.touches[0].clientY-lastY);
+    lastX=e.touches[0].clientX;lastY=e.touches[0].clientY;
+  }
+  if(e.touches.length===2&&pinch0){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    zoom=Math.max(2,Math.min(18,zoom*(d/pinch0)));
+    pinch0=d;schedRender();
+  }
+},{passive:true});
+
+wrap.addEventListener('touchend',e=>{
+  if(e.changedTouches.length===1){
+    const dx=e.changedTouches[0].clientX-t0x, dy=e.changedTouches[0].clientY-t0y;
+    if(Math.hypot(dx,dy)<8) tapAt(e.changedTouches[0].clientX,e.changedTouches[0].clientY);
+  }
+  dragging=false;pinch0=null;
+},{passive:true});
+
+wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zm(e.deltaY<0?1.15:1/1.15);
+},{passive:false});
+
+function pan(dx,dy){
+  const scale=Math.pow(2,zoom)*TILE_SIZE;
+  const cw=latLngToWorld(viewLat,viewLng);
+  const nw=worldToLatLng(cw.x-dx/scale, cw.y-dy/scale);
+  viewLat=Math.max(-85,Math.min(85,nw.lat));
+  viewLng=nw.lng;
+  schedRender();
+}
+
+// ── Tap to select marker ──
+let selectedCatch=null;
+
+function tapAt(px,py){
+  let hit=null, bestD=30;
+  catches.forEach(c=>{
+    if(!c.lat||!c.lng)return;
+    const pos=latLngToPixel(c.lat,c.lng);
+    const d=Math.hypot(px-pos.px, py-(pos.py-22));
+    if(d<bestD){bestD=d;hit=c;}
+  });
+  if(hit){ selectedCatch=hit; showPopup(hit); }
+  else   { selectedCatch=null; closePopup(); }
+  schedRender();
+}
+
+// ── Popup ──
+function showPopup(c){
+  const pos=latLngToPixel(c.lat,c.lng);
+  const popup=document.getElementById('popup');
+
+  const chips=[
+    c.weight?`⚖️ ${c.weight} kg`:null,
+    c.length?`📏 ${c.length} cm`:null,
+    c.bait?`🪱 ${c.bait}`:null,
+    c.weather||null, c.water||null
+  ].filter(Boolean).map(t=>`<span class="p-chip">${t}</span>`).join('');
+
+  document.getElementById('popup-inner').innerHTML=`
+    ${c.photo?`<img class="popup-img" src="${c.photo}">`:`<div class="popup-noimg">🐟</div>`}
+    <div class="popup-body">
+      <div class="popup-species">${c.species||'Unknown'}</div>
+      <div class="popup-when">${fmt(c.date)}</div>
+      <div class="popup-chips">${chips}</div>
+      ${c.notes?`<div class="popup-note">${c.notes}</div>`:''}
+    </div>`;
+
+  // Position popup above pin
+  popup.style.display='block';
+  const pw=popup.offsetWidth||240;
+  const ph=popup.offsetHeight||160;
+  let left=pos.px-pw/2;
+  let top=pos.py-ph-22;
+  left=Math.max(8,Math.min(wrap.clientWidth-pw-8,left));
+  top=Math.max(8,top);
+  popup.style.left=left+'px';
+  popup.style.top=top+'px';
+  popup.style.transform='none';
+}
+
+function closePopup(){
+  document.getElementById('popup').style.display='none';
+  selectedCatch=null;
+  schedRender();
+}
+
+// ── Go to my location ──
+function goMe(){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    viewLat=pos.coords.latitude;
+    viewLng=pos.coords.longitude;
+    zoom=14;
+    schedRender();
+  },()=>toast('Location unavailable'));
+}
+
+// ══════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════
+let catches=[];
+const SK='castlog_v3';
+
+async function loadData(){
+  try{ const r=await window.storage.get(SK); if(r?.value) catches=JSON.parse(r.value); }
+  catch{ catches=[]; }
+  updateAll();
+}
+async function saveData(){
+  try{ await window.storage.set(SK,JSON.stringify(catches)); }
+  catch(e){ console.warn(e); }
+}
+
+// ══════════════════════════════════════════
+//  VIEWS
+// ══════════════════════════════════════════
+let curView='map';
+function switchView(v){
+  curView=v;
+  document.getElementById('log-panel').classList.toggle('open',v==='log');
+  document.getElementById('map-ctrls').style.display=v==='map'?'':'none';
+  document.querySelector('.fab').style.display=v==='map'?'':'none';
+  document.getElementById('nv-map').classList.toggle('active',v==='map');
+  document.getElementById('nv-log').classList.toggle('active',v==='log');
+  if(v==='log') renderLog();
+  if(v==='map') schedRender();
+}
+
+// ── LOG ──
+function renderLog(){
+  const el=document.getElementById('log-list');
+  document.getElementById('log-sub').textContent=
+    catches.length?`${catches.length} catch${catches.length>1?'es':''} logged`:'No catches yet';
+
+  if(!catches.length){
+    el.innerHTML=`<div class="empty"><div class="empty-ic">🎣</div><div class="empty-t">No catches yet</div><div class="empty-s">Head out and log your first catch.</div></div>`;
+    return;
+  }
+  el.innerHTML=catches.slice().reverse().map((c,ri)=>{
+    const i=catches.length-1-ri;
+    const thumb=c.photo?`<div class="card-thumb"><img src="${c.photo}" alt="${c.species}"></div>`:`<div class="card-thumb">🐟</div>`;
+    const chips=[
+      c.weight?`<span class="chip">⚖️ ${c.weight} kg</span>`:'',
+      c.length?`<span class="chip">📏 ${c.length} cm</span>`:'',
+      c.bait?`<span class="chip g">🪱 ${c.bait}</span>`:'',
+      c.weather?`<span class="chip">${c.weather}</span>`:'',
+    ].join('');
+    return `<div class="fish-card" onclick="focusCatch(${i})">${thumb}<div class="card-body"><div class="card-name">${c.species||'Unknown'}</div><div class="card-date">${fmt(c.date)}</div><div class="card-chips">${chips}</div></div></div>`;
+  }).join('');
+}
+
+function focusCatch(i){
+  const c=catches[i];
+  if(!c.lat) return toast('No location for this catch');
+  switchView('map');
+  setTimeout(()=>{
+    viewLat=c.lat;viewLng=c.lng;zoom=15;
+    selectedCatch=c;
+    schedRender();
+    setTimeout(()=>showPopup(c),200);
+  },80);
+}
+
+// ── SHEET ──
+let photoData=null, curLat=null, curLng=null;
+
+function openSheet(){ resetForm(); document.getElementById('overlay').classList.add('open'); getLoc(); }
+function closeSheet(){ document.getElementById('overlay').classList.remove('open'); }
+function overlayClick(e){ if(e.target===document.getElementById('overlay')) closeSheet(); }
+
+function resetForm(){
+  ['f-sp','f-wt','f-ln','f-bt','f-nt'].forEach(id=>document.getElementById(id).value='');
+  ['f-we','f-wa'].forEach(id=>document.getElementById(id).selectedIndex=0);
+  rmPhoto(null);
+  curLat=curLng=null;
+  const lb=document.getElementById('loc-btn');
+  lb.classList.remove('ok');
+  document.getElementById('loc-txt').textContent='Tap to capture GPS location';
+}
+
+function onPhoto(e){
+  const file=e.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{
+      const c2=document.createElement('canvas');
+      const max=900; let w=img.width,h=img.height;
+      if(w>max){h=Math.round(h*max/w);w=max;}
+      c2.width=w;c2.height=h;
+      c2.getContext('2d').drawImage(img,0,0,w,h);
+      photoData=c2.toDataURL('image/jpeg',.78);
+      document.getElementById('photo-prev').src=photoData;
+      document.getElementById('photo-prev').style.display='block';
+      document.getElementById('photo-ph').style.display='none';
+      document.getElementById('photo-rm').style.display='flex';
+    };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function rmPhoto(e){
+  if(e)e.stopPropagation();
+  photoData=null;
+  document.getElementById('photo-prev').style.display='none';
+  document.getElementById('photo-prev').src='';
+  document.getElementById('photo-ph').style.display='flex';
+  document.getElementById('photo-rm').style.display='none';
+  document.getElementById('photo-inp').value='';
+}
+
+function getLoc(){
+  const txt=document.getElementById("loc-txt");
+  const btn=document.getElementById("loc-btn");
+  txt.textContent="📡 Acquiring GPS…";
+  btn.classList.remove("ok");
+  navigator.geolocation.getCurrentPosition(pos=>{
+    curLat=pos.coords.latitude; curLng=pos.coords.longitude;
+    txt.textContent="✓ "+curLat.toFixed(5)+", "+curLng.toFixed(5);
+    btn.classList.add("ok");
+  },err=>{
+    txt.textContent="⚠️ Could not get location — tap to retry";
+    btn.classList.remove("ok");
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+async function saveCatch(){
+  const sp=document.getElementById('f-sp').value.trim();
+  if(!sp) return toast('Fish species is required');
+  if(!curLat) return toast('Location is required');
+  catches.push({
+    id:Date.now(), date:new Date().toISOString(), species:sp,
+    weight:document.getElementById('f-wt').value||null,
+    length:document.getElementById('f-ln').value||null,
+    bait:document.getElementById('f-bt').value.trim()||null,
+    weather:document.getElementById('f-we').value||null,
+    water:document.getElementById('f-wa').value||null,
+    notes:document.getElementById('f-nt').value.trim()||null,
+    lat:curLat, lng:curLng, photo:photoData
+  });
+  await saveData();
+  updateAll();
+  closeSheet();
+  viewLat=curLat; viewLng=curLng; zoom=15;
+  schedRender();
+  toast('Catch logged ✓');
+}
+
+function updateAll(){
+  document.getElementById('cnt').textContent=catches.length;
+  schedRender();
+  if(curView==='log') renderLog();
+}
+
+function fmt(iso){
+  const d=new Date(iso);
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+    +' · '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+// ── INIT ──
+resize();
+loadData();
+</script>
+</body>
+</html>
